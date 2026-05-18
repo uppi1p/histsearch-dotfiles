@@ -1,0 +1,6 @@
+[history]
+file = '~/.bash_history'
+limit = 25
+dedupe = true
+show_timestamps = true
+format = 'table'
