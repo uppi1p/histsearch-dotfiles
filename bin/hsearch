@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# shellcheck shell=bash
+
+set -eu
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+LIB_DIR="${HS_LIB_DIR:-$SCRIPT_DIR/../lib}"
+# shellcheck source=../lib/history_search.bash
+. "$LIB_DIR/history_search.bash"
+
+usage() {
+  cat <<'EOF'
+Usage: hsearch [options] TERM
+
+Search Bash history with timestamps and optional deduplication.
+
+Options:
+  -f, --file FILE       History file to read
+  -n, --limit NUM       Maximum rows to print
+  -c, --config FILE     TOML config file
+      --no-dedupe       Show duplicate commands
+      --no-timestamps   Hide timestamp column
+      --format FORMAT   table or plain
+  -h, --help            Show this help
+EOF
+}
+
+config_file=""
+history_file=""
+limit=""
+dedupe=""
+show_timestamps=""
+format=""
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    -f|--file)
+      [ "$#" -ge 2 ] || { printf 'missing value for %s\n' "$1" >&2; exit 2; }
+      history_file="$2"
+      shift 2
+      ;;
+    -n|--limit)
+      [ "$#" -ge 2 ] || { printf 'missing value for %s\n' "$1" >&2; exit 2; }
+      limit="$2"
+      shift 2
+      ;;
+    -c|--config)
+      [ "$#" -ge 2 ] || { printf 'missing value for %s\n' "$1" >&2; exit 2; }
+      config_file="$2"
+      shift 2
+      ;;
+    --no-dedupe)
+      dedupe="false"
+      shift
+      ;;
+    --no-timestamps)
+      show_timestamps="false"
+      shift
+      ;;
+    --format)
+      [ "$#" -ge 2 ] || { printf 'missing value for %s\n' "$1" >&2; exit 2; }
+      format="$2"
+      shift 2
+      ;;
+    --)
+      shift
+      break
+      ;;
+    -*)
+      printf 'unknown option: %s\n' "$1" >&2
+      exit 2
+      ;;
+    *)
+      break
+      ;;
+  esac
+done
+
+term="${1:-}"
+if [ -z "$term" ]; then
+  usage >&2
+  exit 2
+fi
+
+hs_load_config "${config_file:-${HS_CONFIG:-$HS_DEFAULT_CONFIG}}"
+[ -n "$history_file" ] && HS_HISTORY_FILE="$history_file"
+[ -n "$limit" ] && HS_LIMIT="$limit"
+[ -n "$dedupe" ] && HS_DEDUPE="$dedupe"
+[ -n "$show_timestamps" ] && HS_SHOW_TIMESTAMPS="$show_timestamps"
+[ -n "$format" ] && HS_FORMAT="$format"
+
+if [ ! -r "$HS_HISTORY_FILE" ]; then
+  printf 'history file not readable: %s\n' "$HS_HISTORY_FILE" >&2
+  exit 1
+fi
+
+hs_search "$term" "$HS_HISTORY_FILE" "$HS_LIMIT" "$HS_DEDUPE" "$HS_SHOW_TIMESTAMPS" "$HS_FORMAT"
